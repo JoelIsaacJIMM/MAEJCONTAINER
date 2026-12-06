@@ -1,0 +1,47 @@
+name: maej-inout
+services:
+  mongo:
+    build: ./mongo
+    container_name: maej-mongo
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rest-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.rest
+    image: maej-rest
+    container_name: maej-rest
+    ports:
+      - "3000:3000"
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/maej_inout_test
+      MONGODB_COLLECTION: maej_test
+      PORT: 3000
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  graphql-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.graphql
+    image: maej-graphql
+    container_name: maej-graphql
+    ports:
+      - "4000:4000"
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/maej_inout_test
+      MONGODB_COLLECTION: maej_test
+      PORT: 4000
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+volumes:
+  mongo-data:
