@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{restBaseUrl}}/api/transactions/{{transactionId}}"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('REST elimina el ingreso de prueba', function () {
+        pm.response.to.have.status(204);
+      });
+    language: text/javascript
+order: 5000

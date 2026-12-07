@@ -1,0 +1,8 @@
+$kind: collection
+description: Pruebas de salud y CRUD cruzado REST/GraphQL para la instalación Kubernetes. Ejecutar en orden con los port-forward activos.
+variables:
+  restBaseUrl: http://localhost:3000
+  graphqlBaseUrl: http://localhost:4000
+  transactionId: ""
+  transactionDate: ""
+  transactionConcept: ""

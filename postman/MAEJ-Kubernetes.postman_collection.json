@@ -1,0 +1,181 @@
+{
+  "info": {
+    "_postman_id": "d56f6b30-5f5c-47b6-bfcb-99c44be0c912",
+    "name": "MAEJ INOUT Kubernetes",
+    "description": "Pruebas de salud y CRUD cruzado REST/GraphQL para la instalación Kubernetes. Ejecutar en orden con los port-forward activos.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "restBaseUrl", "value": "http://localhost:3000" },
+    { "key": "graphqlBaseUrl", "value": "http://localhost:4000" },
+    { "key": "transactionId", "value": "" },
+    { "key": "transactionDate", "value": "" },
+    { "key": "transactionConcept", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Salud REST",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('REST responde correctamente', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.status).to.eql('ok');",
+              "  pm.expect(body.database).to.eql('connected');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{restBaseUrl}}/api/health"
+      }
+    },
+    {
+      "name": "Salud GraphQL",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('GraphQL responde y MongoDB está conectado', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.errors).to.be.undefined;",
+              "  pm.expect(body.data.health.status).to.eql('ok');",
+              "  pm.expect(body.data.health.database).to.eql('connected');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\":\"query Health { health { status database } }\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{graphqlBaseUrl}}/graphql"
+      }
+    },
+    {
+      "name": "Crear ingreso por REST",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('transactionDate', new Date().toISOString().slice(0, 10));",
+              "pm.collectionVariables.set('transactionConcept', 'Prueba Kubernetes ' + pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('REST crea y devuelve el ingreso', function () {",
+              "  pm.response.to.have.status(201);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.id).to.be.a('string');",
+              "  pm.expect(body.type).to.eql('income');",
+              "  pm.expect(body.concept).to.eql(pm.collectionVariables.get('transactionConcept'));",
+              "  pm.collectionVariables.set('transactionId', body.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"income\",\n  \"date\": \"{{transactionDate}}\",\n  \"concept\": \"{{transactionConcept}}\",\n  \"amount\": 123.45,\n  \"method\": \"Transferencia\",\n  \"notes\": \"Creado desde la colección Postman de Kubernetes\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{restBaseUrl}}/api/transactions"
+      }
+    },
+    {
+      "name": "Leer ingreso por GraphQL",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('GraphQL lee el registro creado por REST en MongoDB compartido', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.errors).to.be.undefined;",
+              "  pm.expect(body.data.transaction.id).to.eql(pm.collectionVariables.get('transactionId'));",
+              "  pm.expect(body.data.transaction.concept).to.eql(pm.collectionVariables.get('transactionConcept'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\":\"query ReadTransaction($id: ID!) { transaction(id: $id) { id type concept } }\",\"variables\":{\"id\":\"{{transactionId}}\"}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{graphqlBaseUrl}}/graphql"
+      }
+    },
+    {
+      "name": "Eliminar ingreso por REST",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('REST elimina el ingreso de prueba', function () {",
+              "  pm.response.to.have.status(204);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{restBaseUrl}}/api/transactions/{{transactionId}}"
+      }
+    }
+  ]
+}

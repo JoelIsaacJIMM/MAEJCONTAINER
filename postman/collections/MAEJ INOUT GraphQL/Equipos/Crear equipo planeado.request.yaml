@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: graphql
+  content:
+    query: ""
+scripts:
+  - type: afterResponse
+    code: |-
+      const result = pm.response.json();
+      pm.test('Equipo creado', function () { pm.expect(result.errors).to.be.undefined; pm.expect(result.data.createEquipment.id).to.be.a('string'); });
+      if (result.data && result.data.createEquipment) pm.collectionVariables.set('equipmentId', result.data.createEquipment.id);
+    language: text/javascript
+order: 1000

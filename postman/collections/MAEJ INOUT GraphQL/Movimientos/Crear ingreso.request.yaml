@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: graphql
+  content:
+    query: ""
+scripts:
+  - type: afterResponse
+    code: |-
+      const result = pm.response.json();
+      pm.test('Ingreso creado sin errores GraphQL', function () { pm.expect(result.errors).to.be.undefined; pm.expect(result.data.createTransaction.id).to.be.a('string'); });
+      if (result.data && result.data.createTransaction) pm.collectionVariables.set('transactionId', result.data.createTransaction.id);
+    language: text/javascript
+order: 2000

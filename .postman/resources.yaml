@@ -1,9 +1,14 @@
 # Use this workspace to collaborate
 workspace:
-  id: ae076508-7f0f-4cab-8974-ead949bef69a
+  id: 8952b378-297a-4a6d-ab5c-052fb08493dd
 
-# All resources in the `postman/` folder are automatically registered in Local View.
-# Point to additional files outside the `postman/` folder to register them individually. Example:
-#localResources:
-#  collections:
-#    - ../tests/E2E Test Collection/
+localResources:
+  specs:
+    - ../Dockerfile.graphql
+
+# Each entry here maps a local resource to one or more corresponding objects in Postman Cloud
+
+cloudResources:
+  collections:
+    ../postman/collections/MAEJ INOUT Kubernetes: 853a99b9-e184-4df5-8d6f-61338901a007
+    ../postman/collections/MAEJ INOUT GraphQL: bef300e2-6b0a-4c6d-ab4c-2977ec186b74

@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{graphqlBaseUrl}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"query":"query Health { health { status database } }"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('GraphQL responde y MongoDB está conectado', function () {
+        pm.response.to.have.status(200);
+        const body = pm.response.json();
+        pm.expect(body.errors).to.be.undefined;
+        pm.expect(body.data.health.status).to.eql('ok');
+        pm.expect(body.data.health.database).to.eql('connected');
+      });
+    language: text/javascript
+order: 2000

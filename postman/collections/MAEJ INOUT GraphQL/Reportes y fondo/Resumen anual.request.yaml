@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{baseUrl}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: graphql
+  content:
+    query: ""
+order: 2000

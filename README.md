@@ -198,3 +198,107 @@ Dentro de la red de Docker se usa el nombre del servicio (`mongo`) en lugar de `
 - **`port is already allocated` o `EADDRINUSE`:** otro proceso usa el puerto 3000 o 4000. Detén `npm start` o los contenedores antiguos.
 - **`container name is already in use`:** ejecuta `docker rm -f maej-mongo maej-rest maej-graphql` y vuelve a levantar.
 - **El seed no aparece:** el volumen ya tenía datos. Ejecuta `docker compose down -v` y luego `docker compose up --build`.
+
+## Desplegar en Kubernetes
+
+Los manifiestos están en `k8s/`. REST y GraphQL tienen dos réplicas cada uno y un Service interno que distribuye el tráfico entre sus Pods. MongoDB se ejecuta con una sola réplica y un PVC persistente: duplicar el contenedor Mongo sin configurar un replica set no replica los datos y puede causar inconsistencias. Esta configuración es adecuada para desarrollo y pruebas, no ofrece alta disponibilidad de la base de datos.
+
+### Requisitos
+
+- Docker Desktop instalado y en ejecución.
+- Kubernetes habilitado en Docker Desktop.
+- `kubectl` disponible en PowerShell (Docker Desktop normalmente lo instala).
+- Postman para ejecutar la colección de pruebas.
+
+### Iniciar Kubernetes en Docker Desktop
+
+En Docker Desktop, abre **Settings → Kubernetes**, habilita Kubernetes y espera a que el clúster aparezca como activo. Después, verifica el contexto desde PowerShell:
+
+```powershell
+kubectl config get-contexts
+kubectl config use-context docker-desktop
+kubectl get nodes
+```
+
+Construye las tres imágenes desde la raíz del proyecto. Docker Desktop comparte estas imágenes locales con su clúster, por lo que no es necesario cargarlas por separado:
+
+```powershell
+docker build -t maej-mongo:1.0 -f .\mongo\Dockerfile .\mongo
+docker build -t maej-rest:1.0 -f .\Dockerfile.rest .
+docker build -t maej-graphql:1.0 -f .\Dockerfile.graphql .
+```
+
+Aplica el namespace y los recursos:
+
+```powershell
+kubectl apply -f .\k8s\namespace.yaml
+kubectl apply -f .\k8s\workloads.yaml
+```
+
+Espera a que estén listos y confirma las réplicas:
+
+```powershell
+kubectl rollout status deployment/mongo -n maej-inout
+kubectl rollout status deployment/rest-api -n maej-inout
+kubectl rollout status deployment/graphql-api -n maej-inout
+kubectl get deployments,pods,services,pvc -n maej-inout
+```
+
+`rest-api` y `graphql-api` deben mostrar `2/2` réplicas disponibles. MongoDB debe mostrar `1/1` y el PVC debe estar `Bound`.
+
+### Acceder a las APIs
+
+Abre dos terminales PowerShell y mantén activos estos comandos:
+
+```powershell
+kubectl port-forward service/rest-api 3000:3000 -n maej-inout
+```
+
+```powershell
+kubectl port-forward service/graphql-api 4000:4000 -n maej-inout
+```
+
+Luego usa:
+
+| Servicio | URL |
+|---|---|
+| Salud REST | http://localhost:3000/api/health |
+| REST | http://localhost:3000/api/transactions |
+| Interfaz web | http://localhost:4000 |
+| GraphQL | http://localhost:4000/graphql |
+
+El port-forward se conecta al Service, que selecciona Pods disponibles según sus readiness probes.
+
+### Ejecutar pruebas de Postman
+
+1. Importa `postman/MAEJ-Kubernetes.postman_collection.json` en Postman.
+2. Comprueba que los dos port-forward siguen ejecutándose.
+3. Ejecuta la colección completa en Collection Runner, respetando el orden de las solicitudes.
+4. Verifica que pasen las pruebas de salud REST y GraphQL, creación de un ingreso por REST, lectura de ese mismo ingreso por GraphQL y eliminación por REST.
+
+La colección genera un concepto único por ejecución y elimina el movimiento que crea. También comprueba que ambas APIs acceden a la misma base de datos.
+
+### Escalar o detener
+
+Para aumentar réplicas de las APIs:
+
+```powershell
+kubectl scale deployment/rest-api --replicas=3 -n maej-inout
+kubectl scale deployment/graphql-api --replicas=3 -n maej-inout
+```
+
+Para revisar logs:
+
+```powershell
+kubectl logs deployment/rest-api -n maej-inout
+kubectl logs deployment/graphql-api -n maej-inout
+kubectl logs deployment/mongo -n maej-inout
+```
+
+Para eliminar todos los recursos del namespace:
+
+```powershell
+kubectl delete namespace maej-inout
+```
+
+Esto también elimina el PVC y, por tanto, los datos de MongoDB. El seed vuelve a ejecutarse cuando MongoDB inicialice un volumen vacío.

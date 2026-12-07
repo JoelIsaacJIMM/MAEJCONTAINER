@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{restBaseUrl}}/api/health"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('REST responde correctamente', function () {
+        pm.response.to.have.status(200);
+        const body = pm.response.json();
+        pm.expect(body.status).to.eql('ok');
+        pm.expect(body.database).to.eql('connected');
+      });
+    language: text/javascript
+order: 1000

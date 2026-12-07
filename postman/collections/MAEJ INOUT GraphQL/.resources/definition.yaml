@@ -1,0 +1,6 @@
+$kind: collection
+description: Colección para analizar la API GraphQL local. Inicia el servidor con npm start y usa http://localhost:3000/graphql.
+variables:
+  baseUrl: http://localhost:3000
+  transactionId: ""
+  equipmentId: ""
