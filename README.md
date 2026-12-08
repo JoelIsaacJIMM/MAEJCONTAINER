@@ -2,7 +2,7 @@
 
 ## Contexto
 
-MAEJ INOUT es un sistema de control de **ingresos, gastos, equipos y fondo de inversión** de una empresa. [Describe aquí en una o dos frases el problema que resuelve].
+**MAEJ INOUT** es una aplicación web para la microempresa **MAEJ 3D** que centraliza el control de **ingresos, gastos, equipos y fondo de inversión**, reemplazando registros manuales dispersos por un sistema accesible desde cualquier dispositivo. Permite registrar cada movimiento con fecha, monto, método de pago, categoría (en gastos) y notas, además de calcular automáticamente los totales mensuales, la ganancia y el balance por periodo para facilitar el seguimiento financiero y la toma de decisiones.
 
 El proyecto expone **el mismo CRUD** mediante dos arquitecturas de API para poder compararlas:
 
@@ -15,41 +15,48 @@ Ambas APIs reutilizan la misma lógica de negocio y se conectan a la **misma bas
 
 | Nombre | Rol |
 |---|---|
-| [Nombre Apellido] | [Rol] |
-| [Nombre Apellido] | [Rol] |
+| Joel Jimenez | Dueño y Desarrollador |
+| Joshua Angon | Desarrollador |
+| Joshua Vazquez | Desarrollador |
+| Mario Galindo | Desarrollador |
 
 ## Estructura de archivos
 
 ```
-MAEJ_INOUT_ARQ.SOFSS/
-├── database/              Capa de datos compartida
-├── data/                  Datos locales de desarrollo
+MAEJCONTAINER/
+├── k8s/
+│   ├── namespace.yaml     Namespace de Kubernetes (`maej-inout`)
+│   └── workloads.yaml     ConfigMap, PVC, Deployments y Services
 ├── mongo/
-│   ├── Dockerfile         Imagen de MongoDB (mongo:7)
+│   ├── Dockerfile         Imagen de MongoDB (`mongo:7`)
 │   └── init/
 │       └── seed.js        Datos iniciales (3 transacciones)
-├── postman/               Colecciones de prueba
+├── postman/
+│   ├── MAEJ-INOUT.postman_collection.json         Colección general de pruebas
+│   └── MAEJ-Kubernetes.postman_collection.json    Colección de pruebas para K8s
 ├── test/
-│   └── api.test.js        Pruebas de la API
-├── server.js              Servidor GraphQL + interfaz web (puerto 4000 en Docker)
-├── server-rest.js         Servidor REST (puerto 3000 en Docker)
+│   └── api.test.js        Pruebas automatizadas de GraphQL + MongoDB
+├── server.js              Servidor GraphQL + interfaz web (puerto 4000 en Docker; `PORT` en local)
+├── server-rest.js         Servidor REST (puerto 3000)
 ├── app.js                 Frontend (consume GraphQL)
 ├── index.html             Interfaz web
 ├── styles.css             Estilos
+├── Dockerfile             Imagen base de la aplicación (`npm start`)
 ├── Dockerfile.rest        Imagen de la API REST
 ├── Dockerfile.graphql     Imagen de la API GraphQL
 ├── .dockerignore
-├── docker-compose.yml     Orquesta mongo, rest-api y graphql-api
+├── docker-compose.yml     Orquesta `mongo`, `rest-api` y `graphql-api`
 ├── .env.example           Variables de entorno de ejemplo
 ├── package.json
+├── package-lock.json
 └── README.md
 ```
 
 ## Imágenes y servicios
 
-| Servicio | Imagen | Contenedor | Puerto |
+| Servicio | Imagen (Compose / manual) | Contenedor | Puerto |
 |---|---|---|---|
-| `mongo` | `maej-inout-mongo` | `maej-mongo` | 27017 (solo red interna) |
+| `mongo` | `maej-inout-mongo` / `maej-mongo` | `maej-mongo` | 27017 (solo red interna) |
 | `rest-api` | `maej-rest` | `maej-rest` | 3000 |
 | `graphql-api` | `maej-graphql` | `maej-graphql` | 4000 |
 
@@ -57,12 +64,19 @@ El script `mongo/init/seed.js` se ejecuta solo la primera vez que arranca MongoD
 
 ## Requisitos
 
-- Docker Desktop instalado y **en ejecución**.
-- Puertos **3000** y **4000** libres (cierra cualquier `npm start` local).
+- **Con Docker:** Docker Desktop instalado y **en ejecución**, y puertos **3000** y **4000** libres (cierra cualquier `npm start` local).
+- **En local (sin Docker):** Node.js `>= 22.5.0` y una instancia de MongoDB en ejecución.
 
 ## Cómo probar con Docker Compose (recomendado)
 
-Desde la raíz del proyecto:
+Si aún no tienes el repositorio en tu equipo, clónalo y entra a la carpeta del proyecto:
+
+```powershell
+git clone https://github.com/TU_USUARIO/MAEJCONTAINER.git
+cd MAEJCONTAINER
+```
+
+Desde la raíz del proyecto, construye y levanta los servicios:
 
 ```powershell
 docker compose up --build -d
@@ -94,13 +108,6 @@ docker build -t maej-mongo ./mongo
 docker build -f Dockerfile.rest -t maej-rest .
 docker build -f Dockerfile.graphql -t maej-graphql .
 
-#1.1 Pobrarlo en DockerDesktop
-git clone https://github.com/TU_USUARIO/TU_REPO.git
-cd TU_REPO
-docker compose up --build -d
-docker compose ps
-Deben aparecer tres contenedores: maej-mongo (healthy), maej-rest y maej-graphql.
-
 # 2. Crear la red
 docker network create maej-net
 
@@ -125,6 +132,29 @@ docker rm -f maej-rest maej-graphql maej-mongo
 docker network rm maej-net
 ```
 
+## Ejecución local y pruebas (sin Docker)
+
+Con MongoDB corriendo en local (`127.0.0.1:27017`):
+
+```powershell
+npm install
+Copy-Item .env.example .env
+npm start          # Inicia GraphQL + interfaz web (puerto definido en PORT, por defecto 3000)
+```
+
+Para levantar la API REST en paralelo en otro puerto (o en el `3000` si GraphQL usa el `4000`):
+
+```powershell
+$env:PORT=4000; node server.js       # Terminal 1 (GraphQL + web)
+$env:PORT=3000; node server-rest.js  # Terminal 2 (REST)
+```
+
+Para ejecutar las pruebas automatizadas (`test/api.test.js`):
+
+```powershell
+npm test
+```
+
 ## Verificar los datos iniciales de MongoDB
 
 ```powershell
@@ -135,7 +165,8 @@ docker exec -it maej-mongo mongosh maej_inout_test --eval "db.maej_test.find()"
 
 | Operación | REST (puerto 3000) | GraphQL (puerto 4000) |
 |---|---|---|
-| Listar transacciones | `GET /api/transactions` | `query { transactions { ... } }` |
+| Estado de salud | `GET /api/health` | `query { health { status database } }` |
+| Listar transacciones | `GET /api/transactions` (`?type=&month=`) | `query { transactions(type, month) { ... } }` |
 | Obtener una | `GET /api/transactions/:id` | `query { transaction(id: "...") { ... } }` |
 | Crear | `POST /api/transactions` | `mutation { createTransaction(input: {...}) }` |
 | Editar | `PUT /api/transactions/:id` | `mutation { updateTransaction(id, input) }` |
@@ -144,9 +175,9 @@ docker exec -it maej-mongo mongosh maej_inout_test --eval "db.maej_test.find()"
 | Crear equipo | `POST /api/equipment` | `mutation { createEquipment(input) }` |
 | Editar equipo | `PUT /api/equipment/:id` | `mutation { updateEquipment(id, input) }` |
 | Eliminar equipo | `DELETE /api/equipment/:id` | `mutation { deleteEquipment(id) }` |
-| Fondo de inversión | `GET/PUT /api/investment-fund` | `investmentFund` / `setInvestmentFund` |
-| Panel principal | `GET /api/dashboard` | `query { dashboard { ... } }` |
-| Resumen mensual | `GET /api/monthly-summary` | `query { monthlySummary { ... } }` |
+| Fondo de inversión | `GET /api/investment-fund` (`?month=`) / `PUT` | `investmentFund(month)` / `setInvestmentFund(input)` |
+| Panel principal | `GET /api/dashboard` (`?month=`) | `query { dashboard(month) { ... } }` |
+| Resumen mensual | `GET /api/monthly-summary` (`?year=`) | `query { monthlySummary(year) { ... } }` |
 
 ## Ejemplos de prueba (PowerShell)
 
