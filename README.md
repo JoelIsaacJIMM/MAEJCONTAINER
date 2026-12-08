@@ -333,3 +333,9 @@ kubectl delete namespace maej-inout
 ```
 
 Esto también elimina el PVC y, por tanto, los datos de MongoDB. El seed vuelve a ejecutarse cuando MongoDB inicialice un volumen vacío.
+
+## Conclusión
+
+**MAEJ INOUT** resuelve una necesidad real de la microempresa **MAEJ 3D** al centralizar en un solo sistema web el control de ingresos, gastos, equipos y fondo de inversión, facilitando el seguimiento financiero y la toma de decisiones sin depender de registros manuales dispersos.
+
+A nivel técnico, el proyecto demuestra cómo dos arquitecturas distintas (**REST** y **GraphQL**) pueden convivir compartiendo la misma lógica de negocio y una única base de datos en **MongoDB**, asegurando consistencia inmediata entre ambas interfaces. Además, el empaquetado con **Docker** y su despliegue en **Kubernetes** garantizan un entorno portable, reproducible y fácil de escalar para pruebas y evolución futura.
