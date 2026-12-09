@@ -20,38 +20,6 @@ Ambas APIs reutilizan la misma lógica de negocio y se conectan a la **misma bas
 | Joshua Vazquez | Desarrollador |
 | Mario Galindo | Desarrollador |
 
-## Estructura de archivos
-
-```
-MAEJCONTAINER/
-├── k8s/
-│   ├── namespace.yaml     Namespace de Kubernetes (`maej-inout`)
-│   └── workloads.yaml     ConfigMap, PVC, Deployments y Services
-├── mongo/
-│   ├── Dockerfile         Imagen de MongoDB (`mongo:7`)
-│   └── init/
-│       └── seed.js        Datos iniciales (3 transacciones)
-├── postman/
-│   ├── MAEJ-INOUT.postman_collection.json         Colección general de pruebas
-│   └── MAEJ-Kubernetes.postman_collection.json    Colección de pruebas para K8s
-├── test/
-│   └── api.test.js        Pruebas automatizadas de GraphQL + MongoDB
-├── server.js              Servidor GraphQL + interfaz web (puerto 4000 en Docker; `PORT` en local)
-├── server-rest.js         Servidor REST (puerto 3000)
-├── app.js                 Frontend (consume GraphQL)
-├── index.html             Interfaz web
-├── styles.css             Estilos
-├── Dockerfile             Imagen base de la aplicación (`npm start`)
-├── Dockerfile.rest        Imagen de la API REST
-├── Dockerfile.graphql     Imagen de la API GraphQL
-├── .dockerignore
-├── docker-compose.yml     Orquesta `mongo`, `rest-api` y `graphql-api`
-├── .env.example           Variables de entorno de ejemplo
-├── package.json
-├── package-lock.json
-└── README.md
-```
-
 ## Imágenes y servicios
 
 | Servicio | Imagen (Compose / manual) | Contenedor | Puerto |
@@ -155,80 +123,11 @@ Para ejecutar las pruebas automatizadas (`test/api.test.js`):
 npm test
 ```
 
-## Verificar los datos iniciales de MongoDB
-
-```powershell
-docker exec -it maej-mongo mongosh maej_inout_test --eval "db.maej_test.find()"
-```
-
-## Equivalencia REST vs GraphQL
-
-| Operación | REST (puerto 3000) | GraphQL (puerto 4000) |
-|---|---|---|
-| Estado de salud | `GET /api/health` | `query { health { status database } }` |
-| Listar transacciones | `GET /api/transactions` (`?type=&month=`) | `query { transactions(type, month) { ... } }` |
-| Obtener una | `GET /api/transactions/:id` | `query { transaction(id: "...") { ... } }` |
-| Crear | `POST /api/transactions` | `mutation { createTransaction(input: {...}) }` |
-| Editar | `PUT /api/transactions/:id` | `mutation { updateTransaction(id, input) }` |
-| Eliminar | `DELETE /api/transactions/:id` | `mutation { deleteTransaction(id) }` |
-| Listar equipos | `GET /api/equipment` | `query { equipment { ... } }` |
-| Crear equipo | `POST /api/equipment` | `mutation { createEquipment(input) }` |
-| Editar equipo | `PUT /api/equipment/:id` | `mutation { updateEquipment(id, input) }` |
-| Eliminar equipo | `DELETE /api/equipment/:id` | `mutation { deleteEquipment(id) }` |
-| Fondo de inversión | `GET /api/investment-fund` (`?month=`) / `PUT` | `investmentFund(month)` / `setInvestmentFund(input)` |
-| Panel principal | `GET /api/dashboard` (`?month=`) | `query { dashboard(month) { ... } }` |
-| Resumen mensual | `GET /api/monthly-summary` (`?year=`) | `query { monthlySummary(year) { ... } }` |
-
-## Ejemplos de prueba (PowerShell)
-
-**REST – crear una transacción**
-
-```powershell
-Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/transactions `
-  -ContentType "application/json" `
-  -Body '{"type":"income","date":"2026-12-03","concept":"Prueba REST","amount":100,"method":"Efectivo"}'
-```
-
-**REST – listar, editar y eliminar**
-
-```powershell
-Invoke-RestMethod http://localhost:3000/api/transactions
-Invoke-RestMethod -Method Put -Uri http://localhost:3000/api/transactions/<id> -ContentType "application/json" -Body '{"amount":200}'
-Invoke-RestMethod -Method Delete -Uri http://localhost:3000/api/transactions/<id>
-```
-
-**GraphQL – listar transacciones**
-
-```powershell
-$q = '{"query":"{ transactions { id concept amount type } }"}'
-$q | curl.exe -X POST http://localhost:4000/graphql -H "Content-Type: application/json" --data-binary "@-"
-```
-
-También puedes usar Postman: `POST http://localhost:4000/graphql`, Body → raw → JSON.
-
-> Nota: en PowerShell, `curl.exe` con comillas escapadas (`\"`) falla. Usa `Invoke-RestMethod` o envía el cuerpo por tubería como en el ejemplo anterior.
-
 ## Comparar ambas APIs
 
 1. Crea un registro por REST (puerto 3000).
 2. Consúltalo por GraphQL (puerto 4000) o míralo en la interfaz web.
 3. Como ambas usan la misma MongoDB, el dato aparece en las dos.
-
-## Variables de entorno
-
-| Variable | Descripción | Valor en Docker |
-|---|---|---|
-| `MONGODB_URI` | Cadena de conexión a MongoDB | `mongodb://mongo:27017/maej_inout_test` |
-| `MONGODB_COLLECTION` | Colección donde se guardan los registros | `maej_test` |
-| `PORT` | Puerto del servidor | `3000` (REST) / `4000` (GraphQL) |
-
-Dentro de la red de Docker se usa el nombre del servicio (`mongo`) en lugar de `localhost`.
-
-## Solución de problemas
-
-- **`port is already allocated` o `EADDRINUSE`:** otro proceso usa el puerto 3000 o 4000. Detén `npm start` o los contenedores antiguos.
-- **`container name is already in use`:** ejecuta `docker rm -f maej-mongo maej-rest maej-graphql` y vuelve a levantar.
-- **El seed no aparece:** el volumen ya tenía datos. Ejecuta `docker compose down -v` y luego `docker compose up --build`.
 
 ## Desplegar en Kubernetes
 
@@ -309,22 +208,7 @@ El port-forward se conecta al Service, que selecciona Pods disponibles según su
 
 La colección genera un concepto único por ejecución y elimina el movimiento que crea. También comprueba que ambas APIs acceden a la misma base de datos.
 
-### Escalar o detener
-
-Para aumentar réplicas de las APIs:
-
-```powershell
-kubectl scale deployment/rest-api --replicas=3 -n maej-inout
-kubectl scale deployment/graphql-api --replicas=3 -n maej-inout
-```
-
-Para revisar logs:
-
-```powershell
-kubectl logs deployment/rest-api -n maej-inout
-kubectl logs deployment/graphql-api -n maej-inout
-kubectl logs deployment/mongo -n maej-inout
-```
+### Detener
 
 Para eliminar todos los recursos del namespace:
 
